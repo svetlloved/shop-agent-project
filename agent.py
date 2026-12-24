@@ -47,8 +47,16 @@ def model_call(messages: list[dict]) -> tuple[str, int]:
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        result = json.load(response)
+    for delay in (5, 15, 30, 0):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                result = json.load(response)
+            break
+        except HTTPError as exc:
+            if exc.code != 429 or not delay:
+                raise
+            retry_after = exc.headers.get("Retry-After", "")
+            time.sleep(int(retry_after) if retry_after.isdigit() else delay)
     return result["choices"][0]["message"]["content"], result["usage"]["total_tokens"]
 
 
