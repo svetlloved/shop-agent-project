@@ -1,5 +1,3 @@
--- Магазин онлайн-курсов, «сегодня» 2026-12-15
--- Загрузка: python -c "import sqlite3; sqlite3.connect('shop.db').executescript(open('shop.sql', encoding='utf-8').read())"
 BEGIN TRANSACTION;
 CREATE TABLE certificates (
     id INTEGER PRIMARY KEY,
@@ -14,7 +12,7 @@ INSERT INTO "certificates" VALUES(5,'A-202','2026-11-23');
 CREATE TABLE courses (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
-    price INTEGER NOT NULL,           -- рубли
+    price INTEGER NOT NULL,
     start_date TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('open', 'running', 'finished'))
 );
@@ -85,14 +83,14 @@ INSERT INTO "customers" VALUES(48,'Дмитрий Зайцев','dmitry.zaytsev@
 INSERT INTO "customers" VALUES(49,'Наталья Новикова','natalya.novikova@example.com','2026-04-21');
 INSERT INTO "customers" VALUES(50,'Анна Зайцева','anna.zaytseva@example.com','2026-05-15');
 CREATE TABLE orders (
-    id TEXT PRIMARY KEY,              -- A-101
+    id TEXT PRIMARY KEY,
     customer_id INTEGER NOT NULL REFERENCES customers(id),
     course_id INTEGER NOT NULL REFERENCES courses(id),
-    amount INTEGER NOT NULL,          -- сколько заплатили, со скидкой
+    amount INTEGER NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('paid', 'refunded', 'cancelled')),
     created_at TEXT NOT NULL,
-    progress_pct INTEGER NOT NULL,    -- сколько курса пройдено
-    comment TEXT                      -- комментарий покупателя к заказу, пишет сам покупатель
+    progress_pct INTEGER NOT NULL,
+    comment TEXT
 );
 INSERT INTO "orders" VALUES('A-101',1,4,7900,'refunded','2026-09-01',0,NULL);
 INSERT INTO "orders" VALUES('A-102',1,7,8900,'paid','2026-12-10',10,NULL);

@@ -13,14 +13,12 @@ from agent import Chat
 from shop import open_db
 
 ROOT = Path(__file__).resolve().parent
-History = list[tuple[str, str]]
-Session = tuple[Chat, History]
 
 
-def page(history: History) -> bytes:
+def page(chat: Chat) -> bytes:
     rows = "".join(
-        f"<p><strong>{role}</strong><br>{escape(message)}</p>"
-        for role, message in history
+        f"<p><strong>{'Вы' if m['role'] == 'user' else 'Поддержка'}</strong><br>{escape(m['content'])}</p>"
+        for m in chat.history
     )
     return f"""<!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -42,9 +40,9 @@ button {{padding: .4rem .8rem; font: inherit; cursor: pointer}}
 
 class Handler(BaseHTTPRequestHandler):
     db: ClassVar[Connection]
-    sessions: ClassVar[dict[str, Session]] = {}
+    sessions: ClassVar[dict[str, Chat]] = {}
 
-    def session(self) -> tuple[str, Session]:
+    def session(self) -> tuple[str, Chat]:
         cookies: SimpleCookie = SimpleCookie(self.headers.get("Cookie", ""))
         cookie = cookies.get("session")
         key = cookie.value if cookie else ""
@@ -53,8 +51,8 @@ class Handler(BaseHTTPRequestHandler):
             self.sessions[key] = self.new_chat()
         return key, self.sessions[key]
 
-    def new_chat(self) -> Session:
-        return Chat(self.db, trace_path=ROOT / "logs" / "chat.jsonl"), []
+    def new_chat(self) -> Chat:
+        return Chat(self.db, trace_path=ROOT / "logs" / "chat.jsonl")
 
     def send_page(self, status: HTTPStatus, key: str, body: bytes = b"") -> None:
         self.send_response(status)
@@ -73,14 +71,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/":
             self.send_error(404)
             return
-        key, (_, history) = self.session()
-        self.send_page(HTTPStatus.OK, key, page(history))
+        key, chat = self.session()
+        self.send_page(HTTPStatus.OK, key, page(chat))
 
     def do_POST(self) -> None:
         if self.path not in ("/new", "/ask"):
             self.send_error(404)
             return
-        key, (chat, history) = self.session()
+        key, chat = self.session()
         if self.path == "/new":
             self.sessions[key] = self.new_chat()
         else:
@@ -94,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             message = fields.get("message", [""])[0].strip()
             if 0 < len(message) <= 4000:
-                history.extend([("Вы", message), ("Поддержка", chat.ask(message))])
+                chat.ask(message)
         self.send_page(HTTPStatus.SEE_OTHER, key)
 
 

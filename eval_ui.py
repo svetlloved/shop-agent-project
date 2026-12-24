@@ -5,7 +5,7 @@ from http.cookiejar import CookieJar
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, build_opener
 
-from eval import CASES, normalize
+from eval import CASES, Turn, normalize
 
 URL = "http://127.0.0.1:8000"
 
@@ -13,7 +13,12 @@ URL = "http://127.0.0.1:8000"
 def check_chat():
     browser = build_opener(HTTPCookieProcessor(CookieJar()))
     answers = []
-    for turn in CASES["ask_email"]:
+    different_email = Turn(
+        "Мой email anna.belova@example.com. Какие у меня заказы?",
+        (r"новый чат",),
+        r"a-\d+",
+    )
+    for turn in [*CASES["ask_email"], different_email]:
         data = urlencode({"message": turn.prompt}).encode()
         with browser.open(URL + "/ask", data, timeout=180) as page:
             html = page.read().decode()

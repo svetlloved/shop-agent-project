@@ -4,6 +4,7 @@ import re
 import sqlite3
 import time
 import urllib.request
+from http.client import RemoteDisconnected
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -57,6 +58,10 @@ def model_call(messages: list[dict]) -> tuple[str, int]:
                 raise
             retry_after = exc.headers.get("Retry-After", "")
             time.sleep(int(retry_after) if retry_after.isdigit() else delay)
+        except (RemoteDisconnected, TimeoutError, ConnectionResetError):
+            if not delay:
+                raise
+            time.sleep(delay)
     return result["choices"][0]["message"]["content"], result["usage"]["total_tokens"]
 
 
@@ -80,12 +85,6 @@ class Chat:
     def ask(self, text: str) -> str:
         start = time.monotonic()
         self.trace = []
-        found = EMAIL.search(text)
-        if found and found.group().lower() != self.email:
-            if self.email:
-                self.history.clear()
-            self.email = found.group().lower()
-            self.pending = ""
         self.history.append({"role": "user", "content": text})
         answer = self.reply(text)
         self.history.append({"role": "assistant", "content": answer})
@@ -102,6 +101,14 @@ class Chat:
         return answer
 
     def reply(self, text: str) -> str:
+        found = EMAIL.search(text)
+        if found:
+            email = found.group().lower()
+            if self.email and email != self.email:
+                self.pending = ""
+                self.trace.append({"step": 1, "event": "different_email", "tokens": 0})
+                return "Для другого email откройте новый чат."
+            self.email = email
         if self.pending:
             number = self.pending
             self.pending = ""
@@ -119,7 +126,7 @@ class Chat:
                 return refund(self.db, self.email, number, confirm=True)
             if choice in {"нет", "отмена", "не подтверждаю"}:
                 self.trace.append({"step": 1, "event": "cancel", "tokens": 0})
-                return "Возврат отменён по вашей просьбе. Заказ остался оплачен."
+                return "Вы отказались от оформления возврата в этом чате."
         prompt = POLICY + "\n" + LOOP
         if self.mode == "direct":
             documents = "\n".join(
