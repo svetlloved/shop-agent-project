@@ -30,11 +30,12 @@ def open_db(path: str | Path = ":memory:") -> sqlite3.Connection:
 def _order_rows(db: sqlite3.Connection, email: str, order_id: str) -> sqlite3.Cursor:
     query = """
         SELECT o.id, o.status, o.amount, o.progress_pct, o.created_at, c.title, c.start_date,
-               r.created_at AS refunded_at, r.amount AS refunded_amount
+               r.created_at AS refunded_at, r.amount AS refunded_amount, cert.created_at AS certified_at
         FROM orders o
         JOIN customers u ON u.id = o.customer_id
         JOIN courses c ON c.id = o.course_id
         LEFT JOIN refunds r ON r.order_id = o.id
+        LEFT JOIN certificates cert ON cert.order_id = o.id
         WHERE u.email = ? COLLATE NOCASE
     """
     params = [email.strip()]
@@ -50,10 +51,13 @@ def orders(db: sqlite3.Connection, email: str, order_id: str = "") -> str:
     lines = []
     for row in _order_rows(db, email, order_id):
         paid = 0 if row["status"] == "cancelled" else row["amount"]
-        lines.append(
+        line = (
             f"{row['id']} — «{row['title']}», {STATUS[row['status']]}. "
             f"Оплачено {paid} ₽. Пройдено {row['progress_pct']}%. Дата заказа {row['created_at']}."
         )
+        if row["certified_at"]:
+            line += f" Сертификат выдан {row['certified_at']}."
+        lines.append(line)
     if not lines:
         return MISSING_ORDER if order_id else "Для вашего email заказов не найдено."
     return "\n".join(lines)
